@@ -1,0 +1,76 @@
+openapi: 3.0.3
+info:
+  title: Delivery Management System API
+  version: 1.0.0
+paths:
+  /v1/auth/register:
+    post:
+      summary: Register user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, role]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                role: { type: string, enum: [customer, admin] }
+      responses:
+        '200': { description: OK }
+  /v1/auth/login:
+    post:
+      summary: Login and get JWT
+      responses:
+        '200': { description: OK }
+  /v1/orders:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List my orders
+      responses:
+        '200': { description: OK }
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Create order
+      responses:
+        '200': { description: OK }
+  /v1/orders/{id}:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: Get my order
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: OK }
+  /v1/orders/{id}/cancel:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Cancel my order
+      responses:
+        '204': { description: No Content }
+  /v1/admin/orders:
+    get:
+      security: [{ bearerAuth: [] }]
+      summary: List all orders (admin)
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 1000 }
+      responses:
+        '200': { description: OK }
+  /v1/admin/orders/{id}/cancel:
+    post:
+      security: [{ bearerAuth: [] }]
+      summary: Admin cancel any order
+      responses:
+        '204': { description: No Content }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

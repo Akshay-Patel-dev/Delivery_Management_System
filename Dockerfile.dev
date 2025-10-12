@@ -1,0 +1,38 @@
+# Stage 1: Build
+FROM golang:1.25 AS builder
+
+WORKDIR /app
+
+# Install curl & tar to download migrate CLI
+RUN apt-get update && apt-get install -y curl tar && rm -rf /var/lib/apt/lists/*
+
+# Copy go.mod & go.sum for caching
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy all source code
+COPY . .
+
+# Build static binary (no GLIBC dependency)
+WORKDIR /app/cmd/server
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o server .
+
+# Download migrate CLI into /usr/local/bin
+RUN curl -L https://github.com/golang-migrate/migrate/releases/download/v4.16.0/migrate.linux-amd64.tar.gz \
+    | tar -xz -C /usr/local/bin && chmod +x /usr/local/bin/migrate
+
+# Stage 2: Minimal runtime
+FROM debian:bullseye-slim
+WORKDIR /app
+
+# Copy server binary and migrate CLI from builder
+COPY --from=builder /app/cmd/server/server .
+COPY --from=builder /usr/local/bin/migrate /usr/local/bin/migrate
+
+# Copy migrations
+COPY internal/repository/postgres/migrations /app/migrations
+
+EXPOSE 8080
+
+# Run migrations then start server
+CMD ["sh", "-c", "migrate -source file://./migrations -database $PG_URL up && ./server"]
